@@ -394,5 +394,53 @@ function renderNeighborhoodRanking(records) {
     )
     .join("");
 }
+// =========================================================
+// 8. LOG ANÔNIMO DE ACESSOS COM CIDADE/ESTADO (SEM LOGIN)
+// =========================================================
+async function logPageVisit() {
+  try {
+    // Evita duplicar o log se o mesmo usuário der F5 em menos de 30 minutos
+    const lastVisit = sessionStorage.getItem("agua_americana_visit_logged");
+    if (lastVisit) return;
 
+    const isMobile = /Android|iPhone|iPad|iPod|Opera Mini|IEMobile/i.test(navigator.userAgent);
+    const dispositivo = isMobile ? "Mobile" : "Desktop";
+
+    let cidade = "Não identificada";
+    let estado = "-";
+    let pais = "-";
+
+    // Consulta leve e gratuita de geolocalização por IP (sem pedir permissão de GPS)
+    try {
+      const geoRes = await fetch("https://ipwho.is/");
+      const geoData = await geoRes.json();
+      if (geoData && geoData.success) {
+        cidade = geoData.city || "Não identificada";
+        estado = geoData.region_code || geoData.region || "-";
+        pais = geoData.country || "-";
+      }
+    } catch (e) {
+      console.warn("Geolocalização por IP indisponível:", e);
+    }
+
+    const { error } = await supabaseClient.from("acessos_site").insert([
+      {
+        cidade,
+        estado,
+        pais,
+        dispositivo,
+        device_hash: getDeviceHash(),
+        is_test: IS_TEST_ENV
+      }
+    ]);
+
+    if (!error) {
+      sessionStorage.setItem("agua_americana_visit_logged", "true");
+    }
+  } catch (err) {
+    console.warn("Erro silencioso no log de visita:", err);
+  }
+}
+
+logPageVisit();
 loadDashboardData();
