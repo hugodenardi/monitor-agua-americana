@@ -45,31 +45,90 @@ function canSubmitCheckin() {
 // =========================================================
 const AMERICANA_COORDS = [-22.7392, -47.3314];
 const AMERICANA_BOUNDS = L.latLngBounds(
-  [-22.8200, -47.4200], // Sudoeste
-  [-22.6600, -47.2400]  // Nordeste
+  [-22.8200, -47.4200],
+  [-22.6600, -47.2400]
 );
+
+// Camada 1: Esri World Street Map (Base comercial fiel aos bairros reais)
+const esriStreets = L.tileLayer(
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+  {
+    attribution: "Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, USGS",
+    maxZoom: 19
+  }
+);
+
+// Camada 2: Satélite Esri (Opcional para o morador conferir a rua)
+const esriSatellite = L.tileLayer(
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  {
+    attribution: "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics",
+    maxZoom: 19
+  }
+);
+
+// Camada 3: OpenStreetMap padrão
+const osmLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  attribution: '&copy; OpenStreetMap contributors',
+  maxZoom: 19
+});
 
 const map = L.map("map", {
   center: AMERICANA_COORDS,
   zoom: 13,
   minZoom: 12,
-  maxBounds: AMERICANA_BOUNDS
+  maxBounds: AMERICANA_BOUNDS,
+  layers: [esriStreets] // Inicia com o mapa mais fiel aos bairros
 });
 
-L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-}).addTo(map);
+// Controle no canto superior direito para trocar entre Mapa, Satélite e OSM
+L.control.layers(
+  {
+    "Mapa Urbano (Recomendado)": esriStreets,
+    "Satélite": esriSatellite,
+    "OpenStreetMap": osmLayer
+  },
+  null,
+  { position: "topright" }
+).addTo(map);
 
 const activeMarkersLayer = L.layerGroup().addTo(map);
 let draftMarker = null;
 let selectedPoint = null;
 
 // =========================================================
-// 5. GEOCODIFICAÇÃO REVERSA (DESCOBRIR O BAIRRO PELO NOMINATIM)
+// 5. GEOCODIFICAÇÃO REVERSA + BAIRRO OFICIAL DOS CORREIOS (VIACEP)
 // =========================================================
+async function resolveOfficialNeighborhoodViaCEP(cep, street) {
+  try {
+    // 1ª Tentativa: Se tiver CEP (8 dígitos), consulta direto na base oficial dos Correios
+    const cleanCep = (cep || "").replace(/\D/g, "");
+    if (cleanCep.length === 8) {
+      const res = await fetch(`https://viacep.com.br/ws/${cleanCep}/json/`);
+      const data = await res.json();
+      if (!data.erro && data.bairro) {
+        return data.bairro;
+      }
+    }
+
+    // 2ª Tentativa: Busca pelo nome da rua em Americana/SP no ViaCEP
+    if (street && street.length >= 4) {
+      const cleanStreet = encodeURIComponent(street.trim());
+      const res = await fetch(`https://viacep.com.br/ws/SP/Americana/${cleanStreet}/json/`);
+      const list = await res.json();
+      if (Array.isArray(list) && list.length > 0 && list[0].bairro) {
+        return list[0].bairro;
+      }
+    }
+  } catch (e) {
+    console.warn("ViaCEP indisponível, usando fallback:", e);
+  }
+  return null;
+}
+
 async function resolveNeighborhood(lat, lng) {
   try {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=16&addressdetails=1`;
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=17&addressdetails=1`;
     const res = await fetch(url, {
       headers: { "Accept-Language": "pt-BR" }
     });
@@ -78,20 +137,26 @@ async function resolveNeighborhood(lat, lng) {
 
     const city = addr.city || addr.town || addr.municipality || "";
     if (city && !city.toLowerCase().includes("americana")) {
-      return { valid: false, bairro: city };
+      return { valid: false, bairro: city, rua: "" };
     }
 
+    const rua = addr.road || addr.pedestrian || "";
+    const cep = addr.postcode || "";
+
+    // Busca o bairro oficial dos Correios (corrige erros de polígonos do OSM)
+    const officialBairro = await resolveOfficialNeighborhoodViaCEP(cep, rua);
+
     const bairro =
+      officialBairro ||
       addr.suburb ||
       addr.neighbourhood ||
       addr.quarter ||
-      addr.residential ||
       "Centro / Região não especificada";
 
-    return { valid: true, bairro };
+    return { valid: true, bairro, rua };
   } catch (err) {
-    console.warn("Falha no Nominatim, usando fallback:", err);
-    return { valid: true, bairro: "Americana (Bairro não identificado)" };
+    console.warn("Falha na geocodificação:", err);
+    return { valid: true, bairro: "Americana (Bairro não identificado)", rua: "" };
   }
 }
 
@@ -99,7 +164,6 @@ async function selectLocationOnMap(lat, lng) {
   const locationLabel = document.getElementById("location-label");
   const btnCheckin = document.getElementById("btn-checkin");
 
-  // Arredonda para 4 casas decimais (~11m) para preservar privacidade da residência
   const roundedLat = Number(lat.toFixed(4));
   const roundedLng = Number(lng.toFixed(4));
 
@@ -108,7 +172,7 @@ async function selectLocationOnMap(lat, lng) {
   }
 
   draftMarker = L.marker([roundedLat, roundedLng]).addTo(map);
-  locationLabel.textContent = "Identificando bairro...";
+  locationLabel.textContent = "Consultando endereço e bairro oficial...";
   btnCheckin.disabled = true;
 
   const geo = await resolveNeighborhood(roundedLat, roundedLng);
@@ -125,39 +189,10 @@ async function selectLocationOnMap(lat, lng) {
     bairro: geo.bairro
   };
 
-  locationLabel.textContent = `${geo.bairro} (${roundedLat}, ${roundedLng})`;
+  const ruaText = geo.rua ? `${geo.rua} — ` : "";
+  locationLabel.textContent = `${ruaText}${geo.bairro}`;
   btnCheckin.disabled = false;
 }
-
-// Clique manual no mapa
-map.on("click", (e) => {
-  selectLocationOnMap(e.latlng.lat, e.latlng.lng);
-});
-
-// Botão de GPS do navegador
-document.getElementById("btn-gps").addEventListener("click", () => {
-  const feedback = document.getElementById("feedback-msg");
-  feedback.textContent = "";
-
-  if (!navigator.geolocation) {
-    feedback.className = "feedback-msg error";
-    feedback.textContent = "Seu navegador não suporta geolocalização. Clique diretamente no mapa.";
-    return;
-  }
-
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      const { latitude, longitude } = pos.coords;
-      map.setView([latitude, longitude], 15);
-      selectLocationOnMap(latitude, longitude);
-    },
-    () => {
-      feedback.className = "feedback-msg error";
-      feedback.textContent = "Permissão de GPS negada. Toque diretamente sobre a sua rua no mapa.";
-    },
-    { enableHighAccuracy: true, timeout: 8000 }
-  );
-});
 
 // =========================================================
 // 6. ENVIO DO CHECK-IN PARA O SUPABASE
