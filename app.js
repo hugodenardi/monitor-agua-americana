@@ -10,7 +10,10 @@ const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLI
 // 2. DETECÇÃO AUTOMÁTICA DE AMBIENTE (HOMOLOGAÇÃO vs PRODUÇÃO)
 // =========================================================
 const hostname = window.location.hostname;
+const protocol = window.location.protocol;
 const IS_TEST_ENV =
+  protocol === "file:" ||
+  hostname === "" ||
   hostname === "localhost" ||
   hostname === "127.0.0.1" ||
   hostname.includes("-git-dev-") ||
@@ -26,18 +29,18 @@ if (IS_TEST_ENV) {
 function getDeviceHash() {
   let hash = localStorage.getItem("agua_americana_device_id");
   if (!hash) {
-    hash = "dev_" + crypto.randomUUID();
+    hash = "dev_" + (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 15));
     localStorage.setItem("agua_americana_device_id", hash);
   }
   return hash;
 }
 
 function canSubmitCheckin() {
-  if (IS_TEST_ENV) return true; // Em homologação permite testar várias vezes
+  if (IS_TEST_ENV) return true;
   const lastSubmit = localStorage.getItem("agua_americana_last_checkin");
   if (!lastSubmit) return true;
   const hoursPassed = (Date.now() - Number(lastSubmit)) / (1000 * 60 * 60);
-  return hoursPassed >= 6; // Trava de 6 horas por navegador em produção
+  return hoursPassed >= 6;
 }
 
 // =========================================================
@@ -49,7 +52,6 @@ const AMERICANA_BOUNDS = L.latLngBounds(
   [-22.6600, -47.2400]
 );
 
-// Camada 1: Esri World Street Map (Base comercial fiel aos bairros reais)
 const esriStreets = L.tileLayer(
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
   {
@@ -58,7 +60,6 @@ const esriStreets = L.tileLayer(
   }
 );
 
-// Camada 2: Satélite Esri (Opcional para o morador conferir a rua)
 const esriSatellite = L.tileLayer(
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
   {
@@ -67,9 +68,8 @@ const esriSatellite = L.tileLayer(
   }
 );
 
-// Camada 3: OpenStreetMap padrão
 const osmLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  attribution: '&copy; OpenStreetMap contributors',
+  attribution: "&copy; OpenStreetMap contributors",
   maxZoom: 19
 });
 
@@ -78,13 +78,14 @@ const map = L.map("map", {
   zoom: 13,
   minZoom: 12,
   maxBounds: AMERICANA_BOUNDS,
-  layers: [esriStreets] // Inicia com o mapa mais fiel aos bairros
+  layers: [esriStreets],
+  tap: true,
+  tapTolerance: 15
 });
 
-// Controle no canto superior direito para trocar entre Mapa, Satélite e OSM
 L.control.layers(
   {
-    "Mapa Urbano (Recomendado)": esriStreets,
+    "Mapa Urbano": esriStreets,
     "Satélite": esriSatellite,
     "OpenStreetMap": osmLayer
   },
@@ -101,7 +102,6 @@ let selectedPoint = null;
 // =========================================================
 async function resolveOfficialNeighborhoodViaCEP(cep, street) {
   try {
-    // 1ª Tentativa: Se tiver CEP (8 dígitos), consulta direto na base oficial dos Correios
     const cleanCep = (cep || "").replace(/\D/g, "");
     if (cleanCep.length === 8) {
       const res = await fetch(`https://viacep.com.br/ws/${cleanCep}/json/`);
@@ -111,7 +111,6 @@ async function resolveOfficialNeighborhoodViaCEP(cep, street) {
       }
     }
 
-    // 2ª Tentativa: Busca pelo nome da rua em Americana/SP no ViaCEP
     if (street && street.length >= 4) {
       const cleanStreet = encodeURIComponent(street.trim());
       const res = await fetch(`https://viacep.com.br/ws/SP/Americana/${cleanStreet}/json/`);
@@ -142,8 +141,6 @@ async function resolveNeighborhood(lat, lng) {
 
     const rua = addr.road || addr.pedestrian || "";
     const cep = addr.postcode || "";
-
-    // Busca o bairro oficial dos Correios (corrige erros de polígonos do OSM)
     const officialBairro = await resolveOfficialNeighborhoodViaCEP(cep, rua);
 
     const bairro =
@@ -163,6 +160,17 @@ async function resolveNeighborhood(lat, lng) {
 async function selectLocationOnMap(lat, lng) {
   const locationLabel = document.getElementById("location-label");
   const btnCheckin = document.getElementById("btn-checkin");
+  const feedback = document.getElementById("feedback-msg");
+
+  feedback.textContent = "";
+
+  // Valida se está dentro dos limites aproximados de Americana-SP
+  if (lat < -22.8200 || lat > -22.6600 || lng < -47.4200 || lng > -47.2400) {
+    locationLabel.textContent = "Coordenada fora dos limites de Americana-SP.";
+    btnCheckin.disabled = true;
+    selectedPoint = null;
+    return;
+  }
 
   const roundedLat = Number(lat.toFixed(4));
   const roundedLng = Number(lng.toFixed(4));
@@ -194,10 +202,53 @@ async function selectLocationOnMap(lat, lng) {
   btnCheckin.disabled = false;
 }
 
+// Evento de clique/toque no mapa (funciona no Chrome Desktop e Safari iOS)
+map.on("click", function (e) {
+  selectLocationOnMap(e.latlng.lat, e.latlng.lng);
+});
+
+// Botão de GPS (iOS Safari e Desktop)
+document.getElementById("btn-gps").addEventListener("click", function () {
+  const feedback = document.getElementById("feedback-msg");
+  const btnGps = document.getElementById("btn-gps");
+
+  if (!navigator.geolocation) {
+    feedback.className = "feedback-msg error";
+    feedback.textContent = "Seu navegador não suporta GPS. Toque diretamente no mapa.";
+    return;
+  }
+
+  feedback.className = "feedback-msg info";
+  feedback.textContent = "Solicitando permissão de localização ao navegador...";
+  btnGps.disabled = true;
+
+  navigator.geolocation.getCurrentPosition(
+    function (pos) {
+      btnGps.disabled = false;
+      feedback.textContent = "";
+      const { latitude, longitude } = pos.coords;
+      map.setView([latitude, longitude], 16);
+      selectLocationOnMap(latitude, longitude);
+    },
+    function (err) {
+      btnGps.disabled = false;
+      feedback.className = "feedback-msg error";
+      if (err.code === 1) {
+        feedback.textContent = "Acesso à localização negado. Libere nas configurações do navegador ou toque direto no mapa.";
+      } else if (err.code === 3) {
+        feedback.textContent = "Tempo esgotado ao buscar GPS. Toque diretamente sobre a sua rua no mapa.";
+      } else {
+        feedback.textContent = "Não foi possível obter o GPS agora. Toque diretamente no mapa.";
+      }
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+  );
+});
+
 // =========================================================
 // 6. ENVIO DO CHECK-IN PARA O SUPABASE
 // =========================================================
-document.getElementById("btn-checkin").addEventListener("click", async () => {
+document.getElementById("btn-checkin").addEventListener("click", async function () {
   const feedback = document.getElementById("feedback-msg");
   const btnCheckin = document.getElementById("btn-checkin");
 
@@ -227,7 +278,7 @@ document.getElementById("btn-checkin").addEventListener("click", async () => {
   if (error) {
     console.error(error);
     feedback.className = "feedback-msg error";
-    feedback.textContent = "Erro ao registrar alerta. Verifique se o ponto está dentro de Americana.";
+    feedback.textContent = "Erro ao registrar alerta. Verifique a conexão e tente novamente.";
     btnCheckin.disabled = false;
     return;
   }
@@ -262,13 +313,12 @@ async function loadDashboardData() {
 
   if (error) {
     console.error("Erro ao carregar dados:", error);
+    document.getElementById("active-count").textContent = "Erro ao carregar alertas";
     return;
   }
 
   const now = Date.now();
   const twentyFourHoursMs = 24 * 60 * 60 * 1000;
-
-  // Filtra relatos ativos das últimas 24h para o mapa
   const activeAlerts = data.filter((item) => now - new Date(item.created_at).getTime() <= twentyFourHoursMs);
 
   activeMarkersLayer.clearLayers();
@@ -284,7 +334,7 @@ async function loadDashboardData() {
       color: "#ffffff",
       weight: 2,
       opacity: 1,
-      fillOpacity: 0.8
+      fillOpacity: 0.85
     })
       .bindPopup(`<strong>Falta de água relatada</strong><br>Bairro: ${alert.bairro}<br>Horário: ${timeFormatted}`)
       .addTo(activeMarkersLayer);
@@ -306,7 +356,6 @@ function renderNeighborhoodRanking(records) {
     return;
   }
 
-  // Agrupa ocorrências por bairro e estima horas sem abastecimento (janela de 6h por evento único/dia no bairro)
   const stats = {};
   records.forEach((rec) => {
     const b = rec.bairro;
@@ -320,7 +369,7 @@ function renderNeighborhoodRanking(records) {
 
   const ranking = Object.entries(stats)
     .map(([bairro, info]) => {
-      const horasEstimadas = info.diasAfetados.size * 6; // Estimativa conservadora de 6h por dia crítico
+      const horasEstimadas = info.diasAfetados.size * 6;
       const indice = Math.round(info.totalRelatos * 1.5 + horasEstimadas * 0.5);
       return {
         bairro,
@@ -346,5 +395,4 @@ function renderNeighborhoodRanking(records) {
     .join("");
 }
 
-// Inicializa dados ao abrir a página
 loadDashboardData();
