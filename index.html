@@ -32,7 +32,7 @@
     <section class="card map-section" aria-label="Mapa de alertas de falta de água">
       <div class="card-header">
         <h2>Alertas ativos (últimas 24h)</h2>
-        <p class="helper-text">Busque por rua, bairro ou CEP, use seu GPS ou toque diretamente no mapa. Para encerrar um alerta, clique no pino vermelho.</p>
+        <p class="helper-text">Busque por rua, bairro, ou use seu GPS ou toque diretamente no mapa.</p>
       </div>
 
       <!-- Controles de Escolha de Localização (Acima do Mapa) -->
@@ -53,6 +53,18 @@
       </div>
 
       <div id="map" role="application" aria-label="Mapa interativo de Americana SP"></div>
+
+      <!-- Legenda Acessível e Instrução de Encerramento -->
+      <div class="map-legend" aria-label="Legenda do mapa">
+        <div class="legend-item">
+          <span class="legend-circle" aria-hidden="true"></span>
+          <span>Alerta da comunidade</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-square" aria-hidden="true"></span>
+          <span><strong>Seu alerta ativo</strong> (clique no quadrado laranja para informar quando a água voltar)</span>
+        </div>
+      </div>
 
       <div class="checkin-box">
         <div class="selected-location" id="selected-location-box">
@@ -114,7 +126,7 @@
         <summary>Política de Privacidade e Transparência (LGPD)</summary>
         <p class="privacy-note">
           Não solicitamos cadastro, nome, CPF, telefone ou e-mail. Para funcionamento técnico e prevenção de abusos, esta aplicação:
-          (1) armazena um identificador aleatório local (UUID no <code>localStorage</code> do navegador) para controle anti-spam de 6 horas;
+          (1) armazena um identificador aleatório local (UUID no <code>localStorage</code> do navegador) para controle anti-spam de 6 horas e encerramento do próprio relato;
           (2) arredonda as coordenadas geográficas enviadas (~11m de raio) para preservar a privacidade residencial exata;
           (3) registra métricas anônimas de acesso (cidade/estado aproximados e tipo de dispositivo); e
           (4) consulta serviços externos estritamente para geocodificação e geolocalização regional (OpenStreetMap/Nominatim, ViaCEP e ipwho.is).

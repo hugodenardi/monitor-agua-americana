@@ -6,6 +6,7 @@
   --water-accent: #0ea5e9;
   --danger: #d93025;
   --danger-hover: #b3241b;
+  --own-alert: #f97316;
   --success: #157347;
   --success-hover: #115c39;
   --text: #162436;
@@ -187,7 +188,57 @@ body {
   touch-action: manipulation;
 }
 
-/* Botão dentro do Popup do Leaflet */
+/* Marcador Quadrado Laranja (Alerta do Próprio Usuário) */
+.my-alert-square {
+  width: 20px;
+  height: 20px;
+  background-color: var(--own-alert);
+  border: 2.5px solid #ffffff;
+  border-radius: 3px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.38);
+}
+
+/* Legenda Acessível do Mapa */
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  background-color: #f8fbff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.legend-circle {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: var(--danger);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px #cbd5e1;
+  flex-shrink: 0;
+}
+
+.legend-square {
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  background-color: var(--own-alert);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px #cbd5e1;
+  flex-shrink: 0;
+}
+
+/* Popup do Leaflet */
 .popup-content {
   font-size: 0.88rem;
   line-height: 1.4;
@@ -197,7 +248,7 @@ body {
   display: block;
   width: 100%;
   margin-top: 8px;
-  padding: 6px 10px;
+  padding: 7px 10px;
   background-color: var(--success);
   color: #ffffff;
   border: none;
@@ -211,8 +262,15 @@ body {
   background-color: var(--success-hover);
 }
 
+.popup-owner-note {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
 .checkin-box {
-  margin-top: 14px;
+  margin-top: 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;

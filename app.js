@@ -106,6 +106,15 @@ L.control.layers(
   { position: "topright" }
 ).addTo(map);
 
+// Ícone quadrado laranja para os alertas do próprio dispositivo (acessível)
+const myAlertIcon = L.divIcon({
+  className: "custom-square-marker",
+  html: '<div class="my-alert-square"></div>',
+  iconSize: [20, 20],
+  iconAnchor: [10, 10],
+  popupAnchor: [0, -10]
+});
+
 const activeMarkersLayer = L.layerGroup().addTo(map);
 let draftMarker = null;
 let selectedPoint = null;
@@ -238,7 +247,6 @@ async function searchAddressInAmericana() {
     let searchText = `${rawQuery}, Americana, SP, Brasil`;
     let overrideGeo = null;
 
-    // Se o usuário digitou um CEP, consulta primeiro nos Correios (ViaCEP)
     if (isCep) {
       const cepRes = await fetch(`https://viacep.com.br/ws/${cleanDigits}/json/`);
       const cepData = await cepRes.json();
@@ -295,6 +303,55 @@ async function searchAddressInAmericana() {
     btnSearch.textContent = "Buscar";
   }
 }
+
+document.getElementById("btn-search-address").addEventListener("click", searchAddressInAmericana);
+document.getElementById("address-search-input").addEventListener("keydown", function (e) {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    searchAddressInAmericana();
+  }
+});
+
+map.on("click", function (e) {
+  selectLocationOnMap(e.latlng.lat, e.latlng.lng);
+});
+
+document.getElementById("btn-gps").addEventListener("click", function () {
+  const feedback = document.getElementById("feedback-msg");
+  const btnGps = document.getElementById("btn-gps");
+
+  if (!navigator.geolocation) {
+    feedback.className = "feedback-msg error";
+    feedback.textContent = "Seu navegador não suporta GPS. Busque o endereço ou toque no mapa.";
+    return;
+  }
+
+  feedback.className = "feedback-msg info";
+  feedback.textContent = "Solicitando permissão de localização ao navegador...";
+  btnGps.disabled = true;
+
+  navigator.geolocation.getCurrentPosition(
+    function (pos) {
+      btnGps.disabled = false;
+      feedback.textContent = "";
+      const { latitude, longitude } = pos.coords;
+      map.setView([latitude, longitude], 16);
+      selectLocationOnMap(latitude, longitude);
+    },
+    function (err) {
+      btnGps.disabled = false;
+      feedback.className = "feedback-msg error";
+      if (err.code === 1) {
+        feedback.textContent = "Acesso à localização negado. Use a busca acima ou toque direto no mapa.";
+      } else if (err.code === 3) {
+        feedback.textContent = "Tempo esgotado ao buscar GPS. Use a busca acima ou toque no mapa.";
+      } else {
+        feedback.textContent = "Não foi possível obter o GPS agora. Use a busca ou toque no mapa.";
+      }
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+  );
+});
 
 // =========================================================
 // 6. ENVIO DO CHECK-IN E ENCERRAMENTO ("ÁGUA VOLTOU")
@@ -355,18 +412,15 @@ async function markAlertAsResolved(alertId, buttonEl) {
     buttonEl.textContent = "Atualizando...";
   }
 
-  const { error } = await supabaseClient
-    .from("checkins_agua")
-    .update({
-      resolvido: true,
-      resolvido_at: new Date().toISOString()
-    })
-    .eq("id", alertId);
+  const { data, error } = await supabaseClient.rpc("resolver_checkin", {
+    p_id: alertId,
+    p_device_hash: getDeviceHash()
+  });
 
-  if (error) {
+  if (error || !data) {
     console.error("Erro ao encerrar alerta:", error);
     feedback.className = "feedback-msg error";
-    feedback.textContent = "Não foi possível encerrar este alerta agora.";
+    feedback.textContent = "Não foi possível encerrar este alerta (apenas o autor original pode encerrá-lo).";
     if (buttonEl) {
       buttonEl.disabled = false;
       buttonEl.textContent = "✅ A água já voltou aqui";
@@ -380,7 +434,6 @@ async function markAlertAsResolved(alertId, buttonEl) {
   await loadDashboardData();
 }
 
-// Vincula clique do botão "A água já voltou aqui" sempre que um popup abrir
 map.on("popupopen", function (e) {
   const popupNode = e.popup.getElement();
   if (!popupNode) return;
@@ -404,7 +457,7 @@ async function loadDashboardData() {
 
   const { data, error } = await supabaseClient
     .from("checkins_agua")
-    .select("id, created_at, latitude, longitude, bairro, resolvido, resolvido_at")
+    .select("id, created_at, latitude, longitude, bairro, device_hash, resolvido, resolvido_at")
     .eq("is_test", IS_TEST_ENV)
     .gte("created_at", oneYearAgo.toISOString())
     .order("created_at", { ascending: false });
@@ -417,8 +470,8 @@ async function loadDashboardData() {
 
   const now = Date.now();
   const twentyFourHoursMs = 24 * 60 * 60 * 1000;
+  const myHash = getDeviceHash();
 
-  // Apenas alertas das últimas 24h que ainda NÃO foram marcados como resolvidos
   const activeAlerts = data.filter(
     (item) =>
       !item.resolvido &&
@@ -433,28 +486,44 @@ async function loadDashboardData() {
     });
     const safeBairro = escapeHTML(alert.bairro);
     const safeId = escapeHTML(alert.id);
+    const isOwnAlert = alert.device_hash === myHash;
 
-    const popupHtml = `
-      <div class="popup-content">
-        <strong>Falta de água relatada</strong><br>
-        Bairro: ${safeBairro}<br>
-        Início: ${escapeHTML(timeFormatted)}
-        <button type="button" class="popup-resolve-btn" data-id="${safeId}">
-          ✅ A água já voltou aqui
-        </button>
-      </div>
-    `;
+    if (isOwnAlert) {
+      const ownPopupHtml = `
+        <div class="popup-content">
+          <strong>Seu alerta de falta de água</strong><br>
+          Bairro: ${safeBairro}<br>
+          Início: ${escapeHTML(timeFormatted)}
+          <button type="button" class="popup-resolve-btn" data-id="${safeId}">
+            ✅ A água já voltou aqui
+          </button>
+        </div>
+      `;
 
-    L.circleMarker([alert.latitude, alert.longitude], {
-      radius: 10,
-      fillColor: "#d93025",
-      color: "#ffffff",
-      weight: 2,
-      opacity: 1,
-      fillOpacity: 0.85
-    })
-      .bindPopup(popupHtml)
-      .addTo(activeMarkersLayer);
+      L.marker([alert.latitude, alert.longitude], { icon: myAlertIcon })
+        .bindPopup(ownPopupHtml)
+        .addTo(activeMarkersLayer);
+    } else {
+      const communityPopupHtml = `
+        <div class="popup-content">
+          <strong>Falta de água relatada</strong><br>
+          Bairro: ${safeBairro}<br>
+          Início: ${escapeHTML(timeFormatted)}
+          <span class="popup-owner-note">Apenas o morador que registrou este ponto pode encerrá-lo.</span>
+        </div>
+      `;
+
+      L.circleMarker([alert.latitude, alert.longitude], {
+        radius: 10,
+        fillColor: "#d93025",
+        color: "#ffffff",
+        weight: 2,
+        opacity: 1,
+        fillOpacity: 0.85
+      })
+        .bindPopup(communityPopupHtml)
+        .addTo(activeMarkersLayer);
+    }
   });
 
   document.getElementById("active-count").textContent =
@@ -488,7 +557,6 @@ function renderNeighborhoodRanking(records) {
         ? new Date(rec.resolvido_at).getTime()
         : nowMs;
 
-    // Duração real entre abertura e encerramento (limitada entre 0.5h e 24h por relato)
     const diffHours = Math.max(0.5, Math.min(24, (endMs - startMs) / (1000 * 60 * 60)));
 
     stats[b].totalRelatos += 1;
