@@ -32,18 +32,24 @@
     <section class="card map-section" aria-label="Mapa de alertas de falta de água">
       <div class="card-header">
         <h2>Alertas ativos (últimas 24h)</h2>
-        <p class="helper-text">Busque sua rua, toque diretamente no mapa ou use seu GPS. Para encerrar um alerta, clique no pino vermelho.</p>
+        <p class="helper-text">Busque por rua, bairro ou CEP, use seu GPS ou toque diretamente no mapa. Para encerrar um alerta, clique no pino vermelho.</p>
       </div>
 
-      <!-- Busca por Rua ou Bairro -->
-      <div class="search-bar">
-        <input
-          type="text"
-          id="address-search-input"
-          placeholder="Buscar rua ou bairro em Americana (ex: Rua Carioba, Parque Novo Mundo)..."
-          aria-label="Buscar rua ou bairro em Americana"
-        />
-        <button type="button" id="btn-search-address" class="btn btn-search">Buscar</button>
+      <!-- Controles de Escolha de Localização (Acima do Mapa) -->
+      <div class="location-controls">
+        <div class="search-bar">
+          <input
+            type="text"
+            id="address-search-input"
+            placeholder="Buscar rua, bairro ou CEP em Americana (ex: Rua Carioba, 13478-000)..."
+            aria-label="Buscar rua, bairro ou CEP em Americana"
+          />
+          <button type="button" id="btn-search-address" class="btn btn-search">Buscar</button>
+        </div>
+
+        <button type="button" id="btn-gps" class="btn btn-secondary btn-gps-full">
+          📍 Usar minha localização atual
+        </button>
       </div>
 
       <div id="map" role="application" aria-label="Mapa interativo de Americana SP"></div>
@@ -59,9 +65,6 @@
         </p>
 
         <div class="action-buttons">
-          <button type="button" id="btn-gps" class="btn btn-secondary">
-            📍 Usar minha localização atual
-          </button>
           <button type="button" id="btn-checkin" class="btn btn-primary" disabled>
             Registrar falta de água aqui
           </button>

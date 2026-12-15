@@ -2,7 +2,7 @@
 // 1. CONFIGURAÇÃO SUPABASE
 // =========================================================
 const SUPABASE_URL = "https://mamtvsatpsbvsvujuvcg.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "COLE_SUA_CHAVE_SB_PUBLISHABLE_AQUI";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Q-3hi0zc-DIT7ohpEs_OAw_53Bpdz6Z";
 
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
@@ -170,7 +170,7 @@ async function resolveNeighborhood(lat, lng) {
   }
 }
 
-async function selectLocationOnMap(lat, lng) {
+async function selectLocationOnMap(lat, lng, overrideGeo = null) {
   const locationLabel = document.getElementById("location-label");
   const btnCheckin = document.getElementById("btn-checkin");
   const feedback = document.getElementById("feedback-msg");
@@ -195,7 +195,7 @@ async function selectLocationOnMap(lat, lng) {
   locationLabel.textContent = "Consultando endereço e bairro oficial...";
   btnCheckin.disabled = true;
 
-  const geo = await resolveNeighborhood(roundedLat, roundedLng);
+  const geo = overrideGeo || (await resolveNeighborhood(roundedLat, roundedLng));
 
   if (!geo.valid) {
     locationLabel.textContent = `Local fora de Americana (${geo.bairro}). Selecione um ponto dentro do município.`;
@@ -214,16 +214,16 @@ async function selectLocationOnMap(lat, lng) {
   btnCheckin.disabled = false;
 }
 
-// Busca textual por rua ou bairro em Americana-SP
+// Busca textual por Rua, Bairro ou CEP (com resolução oficial via ViaCEP)
 async function searchAddressInAmericana() {
   const input = document.getElementById("address-search-input");
   const btnSearch = document.getElementById("btn-search-address");
   const feedback = document.getElementById("feedback-msg");
-  const query = input.value.trim();
+  const rawQuery = input.value.trim();
 
-  if (query.length < 3) {
+  if (rawQuery.length < 3) {
     feedback.className = "feedback-msg error";
-    feedback.textContent = "Digite pelo menos 3 caracteres para buscar uma rua ou bairro.";
+    feedback.textContent = "Digite pelo menos 3 caracteres para buscar uma rua, bairro ou CEP.";
     return;
   }
 
@@ -232,8 +232,45 @@ async function searchAddressInAmericana() {
   feedback.textContent = "";
 
   try {
-    const searchQuery = encodeURIComponent(`${query}, Americana, SP, Brasil`);
-    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${searchQuery}&viewbox=-47.4200,-22.6600,-47.2400,-22.8200&bounded=1&limit=1`;
+    const cleanDigits = rawQuery.replace(/\D/g, "");
+    const isCep = cleanDigits.length === 8 && /^[\d\s-]+$/.test(rawQuery);
+
+    let searchText = `${rawQuery}, Americana, SP, Brasil`;
+    let overrideGeo = null;
+
+    // Se o usuário digitou um CEP, consulta primeiro nos Correios (ViaCEP)
+    if (isCep) {
+      const cepRes = await fetch(`https://viacep.com.br/ws/${cleanDigits}/json/`);
+      const cepData = await cepRes.json();
+
+      if (cepData.erro) {
+        feedback.className = "feedback-msg error";
+        feedback.textContent = "CEP não encontrado na base dos Correios. Verifique os números digitados.";
+        return;
+      }
+
+      if (cepData.localidade && cepData.localidade.toLowerCase() !== "americana") {
+        feedback.className = "feedback-msg error";
+        feedback.textContent = `Este CEP pertence a ${cepData.localidade}/${cepData.uf}, fora de Americana-SP.`;
+        return;
+      }
+
+      const ruaViaCep = cepData.logradouro || "";
+      const bairroViaCep = cepData.bairro || "Centro / Região não especificada";
+
+      searchText = ruaViaCep
+        ? `${ruaViaCep}, ${bairroViaCep}, Americana, SP, Brasil`
+        : `${bairroViaCep}, Americana, SP, Brasil`;
+
+      overrideGeo = {
+        valid: true,
+        bairro: bairroViaCep,
+        rua: ruaViaCep
+      };
+    }
+
+    const encodedQuery = encodeURIComponent(searchText);
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodedQuery}&viewbox=-47.4200,-22.6600,-47.2400,-22.8200&bounded=1&limit=1`;
     const res = await fetch(url, {
       headers: { "Accept-Language": "pt-BR" }
     });
@@ -241,14 +278,14 @@ async function searchAddressInAmericana() {
 
     if (!Array.isArray(results) || results.length === 0) {
       feedback.className = "feedback-msg error";
-      feedback.textContent = "Endereço não encontrado em Americana. Tente simplificar o nome da rua ou toque no mapa.";
+      feedback.textContent = "Endereço não encontrado no mapa de Americana. Tente buscar pelo nome da rua ou toque no mapa.";
       return;
     }
 
     const lat = Number(results[0].lat);
     const lon = Number(results[0].lon);
     map.setView([lat, lon], 16);
-    await selectLocationOnMap(lat, lon);
+    await selectLocationOnMap(lat, lon, overrideGeo);
   } catch (err) {
     console.error("Erro na busca de endereço:", err);
     feedback.className = "feedback-msg error";
@@ -258,55 +295,6 @@ async function searchAddressInAmericana() {
     btnSearch.textContent = "Buscar";
   }
 }
-
-document.getElementById("btn-search-address").addEventListener("click", searchAddressInAmericana);
-document.getElementById("address-search-input").addEventListener("keydown", function (e) {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    searchAddressInAmericana();
-  }
-});
-
-map.on("click", function (e) {
-  selectLocationOnMap(e.latlng.lat, e.latlng.lng);
-});
-
-document.getElementById("btn-gps").addEventListener("click", function () {
-  const feedback = document.getElementById("feedback-msg");
-  const btnGps = document.getElementById("btn-gps");
-
-  if (!navigator.geolocation) {
-    feedback.className = "feedback-msg error";
-    feedback.textContent = "Seu navegador não suporta GPS. Busque o endereço ou toque no mapa.";
-    return;
-  }
-
-  feedback.className = "feedback-msg info";
-  feedback.textContent = "Solicitando permissão de localização ao navegador...";
-  btnGps.disabled = true;
-
-  navigator.geolocation.getCurrentPosition(
-    function (pos) {
-      btnGps.disabled = false;
-      feedback.textContent = "";
-      const { latitude, longitude } = pos.coords;
-      map.setView([latitude, longitude], 16);
-      selectLocationOnMap(latitude, longitude);
-    },
-    function (err) {
-      btnGps.disabled = false;
-      feedback.className = "feedback-msg error";
-      if (err.code === 1) {
-        feedback.textContent = "Acesso à localização negado. Use a busca acima ou toque direto no mapa.";
-      } else if (err.code === 3) {
-        feedback.textContent = "Tempo esgotado ao buscar GPS. Use a busca acima ou toque no mapa.";
-      } else {
-        feedback.textContent = "Não foi possível obter o GPS agora. Use a busca ou toque no mapa.";
-      }
-    },
-    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-  );
-});
 
 // =========================================================
 // 6. ENVIO DO CHECK-IN E ENCERRAMENTO ("ÁGUA VOLTOU")
