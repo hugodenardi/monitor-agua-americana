@@ -2,13 +2,22 @@
 // 1. CONFIGURAÇÃO SUPABASE
 // =========================================================
 const SUPABASE_URL = "https://mamtvsatpsbvsvujuvcg.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Q-3hi0zc-DIT7ohpEs_OAw_53Bpdz6Z";
+const SUPABASE_PUBLISHABLE_KEY = "COLE_SUA_CHAVE_SB_PUBLISHABLE_AQUI";
 
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
 // =========================================================
-// 2. DETECÇÃO AUTOMÁTICA DE AMBIENTE (HOMOLOGAÇÃO vs PRODUÇÃO)
+// 2. SEGURANÇA (ANTI-XSS) E DETECÇÃO DE AMBIENTE
 // =========================================================
+function escapeHTML(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 const hostname = window.location.hostname;
 const protocol = window.location.protocol;
 const IS_TEST_ENV =
@@ -29,7 +38,11 @@ if (IS_TEST_ENV) {
 function getDeviceHash() {
   let hash = localStorage.getItem("agua_americana_device_id");
   if (!hash) {
-    hash = "dev_" + (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 15));
+    hash =
+      "dev_" +
+      (window.crypto && crypto.randomUUID
+        ? crypto.randomUUID()
+        : Math.random().toString(36).substring(2, 15));
     localStorage.setItem("agua_americana_device_id", hash);
   }
   return hash;
@@ -98,7 +111,7 @@ let draftMarker = null;
 let selectedPoint = null;
 
 // =========================================================
-// 5. GEOCODIFICAÇÃO REVERSA + BAIRRO OFICIAL DOS CORREIOS (VIACEP)
+// 5. GEOCODIFICAÇÃO REVERSA + BAIRRO OFICIAL (VIACEP) + BUSCA
 // =========================================================
 async function resolveOfficialNeighborhoodViaCEP(cep, street) {
   try {
@@ -164,7 +177,6 @@ async function selectLocationOnMap(lat, lng) {
 
   feedback.textContent = "";
 
-  // Valida se está dentro dos limites aproximados de Americana-SP
   if (lat < -22.8200 || lat > -22.6600 || lng < -47.4200 || lng > -47.2400) {
     locationLabel.textContent = "Coordenada fora dos limites de Americana-SP.";
     btnCheckin.disabled = true;
@@ -194,7 +206,7 @@ async function selectLocationOnMap(lat, lng) {
   selectedPoint = {
     lat: roundedLat,
     lng: roundedLng,
-    bairro: geo.bairro
+    bairro: geo.bairro.slice(0, 100)
   };
 
   const ruaText = geo.rua ? `${geo.rua} — ` : "";
@@ -202,19 +214,70 @@ async function selectLocationOnMap(lat, lng) {
   btnCheckin.disabled = false;
 }
 
-// Evento de clique/toque no mapa (funciona no Chrome Desktop e Safari iOS)
+// Busca textual por rua ou bairro em Americana-SP
+async function searchAddressInAmericana() {
+  const input = document.getElementById("address-search-input");
+  const btnSearch = document.getElementById("btn-search-address");
+  const feedback = document.getElementById("feedback-msg");
+  const query = input.value.trim();
+
+  if (query.length < 3) {
+    feedback.className = "feedback-msg error";
+    feedback.textContent = "Digite pelo menos 3 caracteres para buscar uma rua ou bairro.";
+    return;
+  }
+
+  btnSearch.disabled = true;
+  btnSearch.textContent = "Buscando...";
+  feedback.textContent = "";
+
+  try {
+    const searchQuery = encodeURIComponent(`${query}, Americana, SP, Brasil`);
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${searchQuery}&viewbox=-47.4200,-22.6600,-47.2400,-22.8200&bounded=1&limit=1`;
+    const res = await fetch(url, {
+      headers: { "Accept-Language": "pt-BR" }
+    });
+    const results = await res.json();
+
+    if (!Array.isArray(results) || results.length === 0) {
+      feedback.className = "feedback-msg error";
+      feedback.textContent = "Endereço não encontrado em Americana. Tente simplificar o nome da rua ou toque no mapa.";
+      return;
+    }
+
+    const lat = Number(results[0].lat);
+    const lon = Number(results[0].lon);
+    map.setView([lat, lon], 16);
+    await selectLocationOnMap(lat, lon);
+  } catch (err) {
+    console.error("Erro na busca de endereço:", err);
+    feedback.className = "feedback-msg error";
+    feedback.textContent = "Não foi possível consultar o endereço agora. Toque diretamente no mapa.";
+  } finally {
+    btnSearch.disabled = false;
+    btnSearch.textContent = "Buscar";
+  }
+}
+
+document.getElementById("btn-search-address").addEventListener("click", searchAddressInAmericana);
+document.getElementById("address-search-input").addEventListener("keydown", function (e) {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    searchAddressInAmericana();
+  }
+});
+
 map.on("click", function (e) {
   selectLocationOnMap(e.latlng.lat, e.latlng.lng);
 });
 
-// Botão de GPS (iOS Safari e Desktop)
 document.getElementById("btn-gps").addEventListener("click", function () {
   const feedback = document.getElementById("feedback-msg");
   const btnGps = document.getElementById("btn-gps");
 
   if (!navigator.geolocation) {
     feedback.className = "feedback-msg error";
-    feedback.textContent = "Seu navegador não suporta GPS. Toque diretamente no mapa.";
+    feedback.textContent = "Seu navegador não suporta GPS. Busque o endereço ou toque no mapa.";
     return;
   }
 
@@ -234,11 +297,11 @@ document.getElementById("btn-gps").addEventListener("click", function () {
       btnGps.disabled = false;
       feedback.className = "feedback-msg error";
       if (err.code === 1) {
-        feedback.textContent = "Acesso à localização negado. Libere nas configurações do navegador ou toque direto no mapa.";
+        feedback.textContent = "Acesso à localização negado. Use a busca acima ou toque direto no mapa.";
       } else if (err.code === 3) {
-        feedback.textContent = "Tempo esgotado ao buscar GPS. Toque diretamente sobre a sua rua no mapa.";
+        feedback.textContent = "Tempo esgotado ao buscar GPS. Use a busca acima ou toque no mapa.";
       } else {
-        feedback.textContent = "Não foi possível obter o GPS agora. Toque diretamente no mapa.";
+        feedback.textContent = "Não foi possível obter o GPS agora. Use a busca ou toque no mapa.";
       }
     },
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
@@ -246,7 +309,7 @@ document.getElementById("btn-gps").addEventListener("click", function () {
 });
 
 // =========================================================
-// 6. ENVIO DO CHECK-IN PARA O SUPABASE
+// 6. ENVIO DO CHECK-IN E ENCERRAMENTO ("ÁGUA VOLTOU")
 // =========================================================
 document.getElementById("btn-checkin").addEventListener("click", async function () {
   const feedback = document.getElementById("feedback-msg");
@@ -278,7 +341,7 @@ document.getElementById("btn-checkin").addEventListener("click", async function 
   if (error) {
     console.error(error);
     feedback.className = "feedback-msg error";
-    feedback.textContent = "Erro ao registrar alerta. Verifique a conexão e tente novamente.";
+    feedback.textContent = `Erro ao registrar: ${error.message || "falha de conexão"}`;
     btnCheckin.disabled = false;
     return;
   }
@@ -297,8 +360,55 @@ document.getElementById("btn-checkin").addEventListener("click", async function 
   await loadDashboardData();
 });
 
+async function markAlertAsResolved(alertId, buttonEl) {
+  const feedback = document.getElementById("feedback-msg");
+  if (buttonEl) {
+    buttonEl.disabled = true;
+    buttonEl.textContent = "Atualizando...";
+  }
+
+  const { error } = await supabaseClient
+    .from("checkins_agua")
+    .update({
+      resolvido: true,
+      resolvido_at: new Date().toISOString()
+    })
+    .eq("id", alertId);
+
+  if (error) {
+    console.error("Erro ao encerrar alerta:", error);
+    feedback.className = "feedback-msg error";
+    feedback.textContent = "Não foi possível encerrar este alerta agora.";
+    if (buttonEl) {
+      buttonEl.disabled = false;
+      buttonEl.textContent = "✅ A água já voltou aqui";
+    }
+    return;
+  }
+
+  map.closePopup();
+  feedback.className = "feedback-msg success";
+  feedback.textContent = "Abastecimento marcado como normalizado! Obrigado pela atualização.";
+  await loadDashboardData();
+}
+
+// Vincula clique do botão "A água já voltou aqui" sempre que um popup abrir
+map.on("popupopen", function (e) {
+  const popupNode = e.popup.getElement();
+  if (!popupNode) return;
+  const resolveBtn = popupNode.querySelector(".popup-resolve-btn");
+  if (resolveBtn) {
+    resolveBtn.addEventListener("click", function () {
+      const alertId = resolveBtn.getAttribute("data-id");
+      if (alertId) {
+        markAlertAsResolved(alertId, resolveBtn);
+      }
+    });
+  }
+});
+
 // =========================================================
-// 7. CARREGAMENTO DO MAPA (24H) E RANKING POR BAIRROS (12 MESES)
+// 7. CARREGAMENTO DO MAPA (24H ATIVOS) E RANKING (12 MESES)
 // =========================================================
 async function loadDashboardData() {
   const oneYearAgo = new Date();
@@ -306,7 +416,7 @@ async function loadDashboardData() {
 
   const { data, error } = await supabaseClient
     .from("checkins_agua")
-    .select("created_at, latitude, longitude, bairro")
+    .select("id, created_at, latitude, longitude, bairro, resolvido, resolvido_at")
     .eq("is_test", IS_TEST_ENV)
     .gte("created_at", oneYearAgo.toISOString())
     .order("created_at", { ascending: false });
@@ -319,7 +429,13 @@ async function loadDashboardData() {
 
   const now = Date.now();
   const twentyFourHoursMs = 24 * 60 * 60 * 1000;
-  const activeAlerts = data.filter((item) => now - new Date(item.created_at).getTime() <= twentyFourHoursMs);
+
+  // Apenas alertas das últimas 24h que ainda NÃO foram marcados como resolvidos
+  const activeAlerts = data.filter(
+    (item) =>
+      !item.resolvido &&
+      now - new Date(item.created_at).getTime() <= twentyFourHoursMs
+  );
 
   activeMarkersLayer.clearLayers();
   activeAlerts.forEach((alert) => {
@@ -327,6 +443,19 @@ async function loadDashboardData() {
       hour: "2-digit",
       minute: "2-digit"
     });
+    const safeBairro = escapeHTML(alert.bairro);
+    const safeId = escapeHTML(alert.id);
+
+    const popupHtml = `
+      <div class="popup-content">
+        <strong>Falta de água relatada</strong><br>
+        Bairro: ${safeBairro}<br>
+        Início: ${escapeHTML(timeFormatted)}
+        <button type="button" class="popup-resolve-btn" data-id="${safeId}">
+          ✅ A água já voltou aqui
+        </button>
+      </div>
+    `;
 
     L.circleMarker([alert.latitude, alert.longitude], {
       radius: 10,
@@ -336,14 +465,14 @@ async function loadDashboardData() {
       opacity: 1,
       fillOpacity: 0.85
     })
-      .bindPopup(`<strong>Falta de água relatada</strong><br>Bairro: ${alert.bairro}<br>Horário: ${timeFormatted}`)
+      .bindPopup(popupHtml)
       .addTo(activeMarkersLayer);
   });
 
   document.getElementById("active-count").textContent =
     activeAlerts.length === 1
-      ? "1 alerta ativo nas últimas 24h"
-      : `${activeAlerts.length} alertas ativos nas últimas 24h`;
+      ? "1 alerta ativo agora"
+      : `${activeAlerts.length} alertas ativos agora`;
 
   renderNeighborhoodRanking(data);
 }
@@ -356,25 +485,36 @@ function renderNeighborhoodRanking(records) {
     return;
   }
 
+  const nowMs = Date.now();
   const stats = {};
+
   records.forEach((rec) => {
     const b = rec.bairro;
-    const dayKey = rec.created_at.slice(0, 10);
     if (!stats[b]) {
-      stats[b] = { totalRelatos: 0, diasAfetados: new Set() };
+      stats[b] = { totalRelatos: 0, horasAcumuladas: 0 };
     }
+
+    const startMs = new Date(rec.created_at).getTime();
+    const endMs =
+      rec.resolvido && rec.resolvido_at
+        ? new Date(rec.resolvido_at).getTime()
+        : nowMs;
+
+    // Duração real entre abertura e encerramento (limitada entre 0.5h e 24h por relato)
+    const diffHours = Math.max(0.5, Math.min(24, (endMs - startMs) / (1000 * 60 * 60)));
+
     stats[b].totalRelatos += 1;
-    stats[b].diasAfetados.add(dayKey);
+    stats[b].horasAcumuladas += diffHours;
   });
 
   const ranking = Object.entries(stats)
     .map(([bairro, info]) => {
-      const horasEstimadas = info.diasAfetados.size * 6;
-      const indice = Math.round(info.totalRelatos * 1.5 + horasEstimadas * 0.5);
+      const horasArredondadas = Math.round(info.horasAcumuladas * 10) / 10;
+      const indice = Math.round(info.totalRelatos * 1.5 + horasArredondadas * 0.5);
       return {
         bairro,
         relatos: info.totalRelatos,
-        horas: horasEstimadas,
+        horas: horasArredondadas,
         indice
       };
     })
@@ -386,20 +526,20 @@ function renderNeighborhoodRanking(records) {
       (item, index) => `
       <tr>
         <td><strong>${index + 1}º</strong></td>
-        <td>${item.bairro}</td>
-        <td>${item.relatos} (${item.horas}h est.)</td>
+        <td>${escapeHTML(item.bairro)}</td>
+        <td>${item.relatos} (${item.horas}h)</td>
         <td><span class="badge-index">${item.indice} pts</span></td>
       </tr>
     `
     )
     .join("");
 }
+
 // =========================================================
 // 8. LOG ANÔNIMO DE ACESSOS COM CIDADE/ESTADO (SEM LOGIN)
 // =========================================================
 async function logPageVisit() {
   try {
-    // Evita duplicar o log se o mesmo usuário der F5 em menos de 30 minutos
     const lastVisit = sessionStorage.getItem("agua_americana_visit_logged");
     if (lastVisit) return;
 
@@ -410,7 +550,6 @@ async function logPageVisit() {
     let estado = "-";
     let pais = "-";
 
-    // Consulta leve e gratuita de geolocalização por IP (sem pedir permissão de GPS)
     try {
       const geoRes = await fetch("https://ipwho.is/");
       const geoData = await geoRes.json();
@@ -442,5 +581,5 @@ async function logPageVisit() {
   }
 }
 
-logPageVisit();
 loadDashboardData();
+logPageVisit();

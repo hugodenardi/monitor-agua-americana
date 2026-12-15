@@ -32,7 +32,18 @@
     <section class="card map-section" aria-label="Mapa de alertas de falta de água">
       <div class="card-header">
         <h2>Alertas ativos (últimas 24h)</h2>
-        <p class="helper-text">Toque diretamente no mapa sobre a sua rua ou utilize o botão de GPS abaixo.</p>
+        <p class="helper-text">Busque sua rua, toque diretamente no mapa ou use seu GPS. Para encerrar um alerta, clique no pino vermelho.</p>
+      </div>
+
+      <!-- Busca por Rua ou Bairro -->
+      <div class="search-bar">
+        <input
+          type="text"
+          id="address-search-input"
+          placeholder="Buscar rua ou bairro em Americana (ex: Rua Carioba, Parque Novo Mundo)..."
+          aria-label="Buscar rua ou bairro em Americana"
+        />
+        <button type="button" id="btn-search-address" class="btn btn-search">Buscar</button>
       </div>
 
       <div id="map" role="application" aria-label="Mapa interativo de Americana SP"></div>
@@ -44,7 +55,7 @@
         </div>
 
         <p class="step-instruction">
-          Após a escolha do local, finalize o envio do registro no botão vermelho abaixo:
+          Após a escolha do local, finalize o envio do registro no botão abaixo:
         </p>
 
         <div class="action-buttons">
@@ -64,7 +75,7 @@
     <aside class="card ranking-section" aria-label="Histórico por bairros">
       <div class="card-header">
         <h2>Índice por Bairro (12 meses)</h2>
-        <p class="helper-text">Compilado histórico de ocorrências e horas estimadas sem abastecimento.</p>
+        <p class="helper-text">Compilado histórico de ocorrências e horas acumuladas sem abastecimento.</p>
       </div>
 
       <div class="table-wrapper">
@@ -86,7 +97,7 @@
       </div>
 
       <p class="footnote">
-        *Índice de Criticidade: calculado com base na frequência de relatos e janela média de interrupção acumulada nos últimos 12 meses.
+        *Índice de Criticidade: calculado com base na frequência de relatos e na duração real/estimada (em horas) até a normalização do abastecimento nos últimos 12 meses.
       </p>
     </aside>
   </main>
@@ -96,9 +107,16 @@
       <p>
         Projeto Acadêmico de Extensão Universitária (ADS — UNINTER) • ODS 06: Água Potável e Saneamento.
       </p>
-      <p class="privacy-note">
-        Privacidade (LGPD): Não coletamos nome, CPF, e-mail ou cadastro. As coordenadas são arredondadas para preservação de privacidade residencial.
-      </p>
+      <details class="lgpd-details">
+        <summary>Política de Privacidade e Transparência (LGPD)</summary>
+        <p class="privacy-note">
+          Não solicitamos cadastro, nome, CPF, telefone ou e-mail. Para funcionamento técnico e prevenção de abusos, esta aplicação:
+          (1) armazena um identificador aleatório local (UUID no <code>localStorage</code> do navegador) para controle anti-spam de 6 horas;
+          (2) arredonda as coordenadas geográficas enviadas (~11m de raio) para preservar a privacidade residencial exata;
+          (3) registra métricas anônimas de acesso (cidade/estado aproximados e tipo de dispositivo); e
+          (4) consulta serviços externos estritamente para geocodificação e geolocalização regional (OpenStreetMap/Nominatim, ViaCEP e ipwho.is).
+        </p>
+      </details>
     </div>
   </footer>
 

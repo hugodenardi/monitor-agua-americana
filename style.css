@@ -6,6 +6,8 @@
   --water-accent: #0ea5e9;
   --danger: #d93025;
   --danger-hover: #b3241b;
+  --success: #157347;
+  --success-hover: #115c39;
   --text: #162436;
   --muted: #52647a;
   --border: #cfe0f2;
@@ -45,7 +47,6 @@ body {
   display: none;
 }
 
-/* Cabeçalho Tema Água */
 .header {
   background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 60%, var(--water-accent) 100%);
   color: #ffffff;
@@ -131,6 +132,40 @@ body {
   color: var(--muted);
 }
 
+/* Barra de Busca por Endereço */
+.search-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.search-bar input {
+  flex: 1;
+  padding: 10px 12px;
+  font-size: 0.92rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: none;
+  color: var(--text);
+}
+
+.search-bar input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(10, 88, 202, 0.12);
+}
+
+.btn-search {
+  flex: 0 0 auto;
+  min-width: auto;
+  padding: 10px 16px;
+  background-color: var(--primary);
+  color: #ffffff;
+}
+
+.btn-search:hover:not(:disabled) {
+  background-color: var(--primary-dark);
+}
+
 #map {
   width: 100%;
   height: 410px;
@@ -139,6 +174,30 @@ body {
   z-index: 1;
   cursor: crosshair;
   touch-action: manipulation;
+}
+
+/* Botão dentro do Popup do Leaflet */
+.popup-content {
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.popup-resolve-btn {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 10px;
+  background-color: var(--success);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.popup-resolve-btn:hover {
+  background-color: var(--success-hover);
 }
 
 .checkin-box {
@@ -215,7 +274,7 @@ body {
   min-height: 20px;
 }
 
-.feedback-msg.success { color: #157347; }
+.feedback-msg.success { color: var(--success); }
 .feedback-msg.error { color: var(--danger); }
 .feedback-msg.info { color: var(--primary); }
 
@@ -274,9 +333,29 @@ body {
   text-align: center;
 }
 
+.lgpd-details {
+  margin-top: 8px;
+  max-width: 820px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.lgpd-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--primary);
+  font-size: 0.82rem;
+}
+
 .privacy-note {
-  margin-top: 4px;
+  margin-top: 6px;
   font-size: 0.78rem;
+  line-height: 1.5;
+  text-align: left;
+  background: #f4f8fd;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
 }
 
 @media (max-width: 860px) {
