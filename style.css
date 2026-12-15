@@ -1,3 +1,137 @@
+:root {
+  --bg: #eaf3fb;
+  --surface: #ffffff;
+  --primary: #0a58ca;
+  --primary-dark: #063985;
+  --water-accent: #0ea5e9;
+  --danger: #d93025;
+  --danger-hover: #b3241b;
+  --success: #157347;
+  --success-hover: #115c39;
+  --text: #162436;
+  --muted: #52647a;
+  --border: #cfe0f2;
+  --radius: 12px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.container {
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.env-banner {
+  background-color: #ffecb3;
+  color: #664d03;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 8px 12px;
+  border-bottom: 1px solid #ffda6a;
+}
+
+.hidden {
+  display: none;
+}
+
+.header {
+  background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 60%, var(--water-accent) 100%);
+  color: #ffffff;
+  padding: 22px 0;
+  box-shadow: 0 3px 10px rgba(6, 57, 133, 0.18);
+}
+
+.header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.header h1 {
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.subtitle {
+  font-size: 0.92rem;
+  color: #dbeafe;
+  margin-top: 2px;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--danger);
+  font-weight: 700;
+  font-size: 0.88rem;
+  padding: 8px 14px;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.pulse-dot {
+  width: 10px;
+  height: 10px;
+  background-color: var(--danger);
+  border-radius: 50%;
+  animation: pulse 1.6s infinite;
+}
+
+@keyframes pulse {
+  0% { transform: scale(0.95); opacity: 0.9; }
+  70% { transform: scale(1.3); opacity: 0.3; }
+  100% { transform: scale(0.95); opacity: 0.9; }
+}
+
+.main-grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 20px;
+  margin-top: 22px;
+  margin-bottom: 32px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  box-shadow: 0 3px 10px rgba(10, 88, 202, 0.05);
+}
+
+.card-header {
+  margin-bottom: 12px;
+}
+
+.card-header h2 {
+  font-size: 1.15rem;
+  color: var(--primary-dark);
+}
+
+.helper-text {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
 /* Controles de Localização (Busca + GPS) */
 .location-controls {
   display: flex;
@@ -41,4 +175,206 @@
 .btn-gps-full {
   width: 100%;
   padding: 10px 14px;
+}
+
+#map {
+  width: 100%;
+  height: 410px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  z-index: 1;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+/* Botão dentro do Popup do Leaflet */
+.popup-content {
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.popup-resolve-btn {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 10px;
+  background-color: var(--success);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.popup-resolve-btn:hover {
+  background-color: var(--success-hover);
+}
+
+.checkin-box {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.selected-location {
+  background: #f0f7ff;
+  border-left: 4px solid var(--primary);
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 0.92rem;
+}
+
+.step-instruction {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--primary-dark);
+  margin-top: 2px;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  flex: 1;
+  min-width: 210px;
+  padding: 13px 16px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.2s, opacity 0.2s, transform 0.1s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background-color: #dcebfa;
+  color: var(--primary-dark);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: #c8e0f7;
+}
+
+.btn-primary {
+  background-color: var(--danger);
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--danger-hover);
+}
+
+.feedback-msg {
+  font-size: 0.9rem;
+  font-weight: 600;
+  min-height: 20px;
+}
+
+.feedback-msg.success { color: var(--success); }
+.feedback-msg.error { color: var(--danger); }
+.feedback-msg.info { color: var(--primary); }
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+.ranking-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.ranking-table th,
+.ranking-table td {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ranking-table th {
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+}
+
+.badge-index {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 0.8rem;
+  background: #fdecea;
+  color: var(--danger);
+}
+
+.empty-state {
+  text-align: center;
+  color: var(--muted);
+  padding: 20px 0;
+}
+
+.footnote {
+  margin-top: 12px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.footer {
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  padding: 18px 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.lgpd-details {
+  margin-top: 8px;
+  max-width: 820px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.lgpd-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--primary);
+  font-size: 0.82rem;
+}
+
+.privacy-note {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  text-align: left;
+  background: #f4f8fd;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 860px) {
+  .main-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #map {
+    height: 340px;
+  }
 }
