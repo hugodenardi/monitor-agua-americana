@@ -6,6 +6,11 @@
   <title>Monitor de Abastecimento de Água — Americana/SP</title>
   <meta name="description" content="Monitoramento colaborativo em tempo real de interrupções no abastecimento de água potável em Americana - SP (ODS 06)." />
 
+  <!-- Tipografia Moderna: Plus Jakarta Sans + Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -17,9 +22,17 @@
   <header class="header">
     <div class="container header-content">
       <div class="brand-area">
-        <h1>💧 Monitor Água Americana</h1>
+        <div class="brand-title-row">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+            </svg>
+          </span>
+          <h1>Monitor Água Americana</h1>
+        </div>
         <p class="subtitle">Mapeamento comunitário do abastecimento em tempo real • ODS 06</p>
       </div>
+
       <div class="status-badge" aria-live="polite">
         <span class="pulse-dot"></span>
         <span id="active-count">Carregando alertas...</span>
@@ -32,7 +45,7 @@
     <section class="card map-section" aria-label="Mapa de alertas de falta de água">
       <div class="card-header">
         <h2>Alertas ativos (últimas 24h)</h2>
-        <p class="helper-text">Busque por rua, bairro, ou use seu GPS ou toque diretamente no mapa.</p>
+        <p class="helper-text">Busque por rua, bairro, use seu GPS ou toque diretamente no mapa.</p>
       </div>
 
       <!-- Controles de Escolha de Localização (Acima do Mapa) -->
@@ -41,14 +54,24 @@
           <input
             type="text"
             id="address-search-input"
-            placeholder="Buscar rua, bairro ou CEP em Americana (ex: Rua Carioba, 13478-000)..."
-            aria-label="Buscar rua, bairro ou CEP em Americana"
+            placeholder="Buscar rua, ou bairro em Americana (ex: Rua Carioba)..."
+            aria-label="Buscar rua, ou bairro em Americana"
           />
-          <button type="button" id="btn-search-address" class="btn btn-search">Buscar</button>
+          <button type="button" id="btn-search-address" class="btn btn-search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <span>Buscar</span>
+          </button>
         </div>
 
         <button type="button" id="btn-gps" class="btn btn-secondary btn-gps-full">
-          📍 Usar minha localização atual
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+            <circle cx="12" cy="10" r="3"/>
+          </svg>
+          <span>Usar minha localização atual</span>
         </button>
       </div>
 
@@ -123,7 +146,13 @@
         Projeto Acadêmico de Extensão Universitária (ADS — UNINTER) • ODS 06: Água Potável e Saneamento.
       </p>
       <details class="lgpd-details">
-        <summary>Política de Privacidade e Transparência (LGPD)</summary>
+        <summary>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+          <span>Política de Privacidade e Transparência (LGPD)</span>
+        </summary>
         <p class="privacy-note">
           Não solicitamos cadastro, nome, CPF, telefone ou e-mail. Para funcionamento técnico e prevenção de abusos, esta aplicação:
           (1) armazena um identificador aleatório local (UUID no <code>localStorage</code> do navegador) para controle anti-spam de 6 horas e encerramento do próprio relato;
